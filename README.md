@@ -6,6 +6,10 @@
 
 ![Historical replay showing DTU from 14:00 to 16:00 and the uncertainty ranges for both grounds](docs/replay.webp)
 
+**Winter Hacks 2026 · Clear Air Window · Solo project by [Akshith Kasimsetty](https://github.com/Ak2005github)**
+
+[How the project evolved](#how-the-project-evolved) · [Historical results](#historical-evaluation) · [AWS architecture](#aws-architecture) · [Commit history](https://github.com/Ak2005github/clear-air-window/commits/main/)
+
 ## Demo guide
 
 | Time | What to watch for |
@@ -23,6 +27,18 @@
 2. **Distant & stale.** Keep the date fixed and change the station evidence. DTU has only one reporting neighbor, 12.7 km away and five hours old. The planner withholds a cross-ground choice. **Blackout** shows what happens when nearby evidence disappears.
 3. **Live readings.** Compare observation times with the collection time. The app flags unequal timestamps and expires readings older than six hours. A new poll can still contain old measurements.
 4. **V5.1 forecast.** Inspect the latest stored model run, including input warnings, hourly ranges and the 08:00 comparison when available. A reconstruction uses data retrieved later. A lower estimate does not establish that outdoor activity is safe.
+
+## How the project evolved
+
+I developed the early experiments locally and published the working system together in [the implementation commit](https://github.com/Ak2005github/clear-air-window/commit/834e462f7a3c74a240cd730419df25b9e12a888c). The stages below describe the engineering decisions behind that snapshot. The [demo update](https://github.com/Ak2005github/clear-air-window/commit/74c6a9610245771e05d3298f7839d71280a60092) added my own narration and deployed dashboard walkthrough.
+
+| Stage | Bottleneck | What I changed |
+|---|---|---|
+| V1 and V2 | A current reading cannot tell a captain what to expect several hours later. | Built an hourly forecasting baseline using station history and regional conditions. |
+| V3 | Forecasts varied in reliability across locations. | Added local calibration and compared two-hour practice sessions. |
+| V4 to V5 | A larger ensemble made inference more complex for modest accuracy gains. | Reduced the forecast stack to four models. [Monitored MAE](evaluation/scorecard.csv) fell from 34.59 to 33.45 µg/m³. |
+| V5.1 | The ground with less reliable evidence could still appear to win. | Kept V5 forecasts fixed and added [evidence checks](kit/worker/bundle/evidence_policy.json), outage tests and the option to withhold a choice. |
+| AWS deployment | Backfilling and computing a forecast took about 165 seconds. | Separated scheduled computation from the two public read endpoints so each visitor reads a stored result. |
 
 ## What changes the decision?
 
@@ -59,6 +75,10 @@ MAE is in µg/m³, with 52,556 labeled hourly rows per profile. V5.1 retains the
 Each scenario covers 205 days and three same-time ground comparisons per day. An error means selecting the ground with the higher observed proxy-station PM2.5. The 25 vs 114 comparison is conditional on the same 315 cases. The latest period alone had 19 vs 23 errors on 79 answered cases. The rows are correlated and these historical tests do not establish prospective accuracy or personal exposure.
 
 [Hourly scorecard](evaluation/scorecard.csv) · [Scenario results](evaluation/scenario_summary.csv) · [Period breakdown](evaluation/by_period.csv) · [Second pair](evaluation/second_pair_summary.csv)
+
+### Verify the reported figures
+
+From the repository root, run `python checks/verify_results.py` with Python 3.12. No AWS account, API key or third-party package is needed. The [check](checks/verify_results.py) recalculates relative MAE reductions and cross-checks the answered, review and wrong-ground counts against the individual periods. It verifies the exported summaries. Rebuilding the full evaluation would require the original training and test archives.
 
 ## AWS architecture
 
