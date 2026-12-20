@@ -2,9 +2,20 @@
 
 **Which cricket ground should we book, and when?** A Delhi campus captain has two grounds, three practice windows and monitors that report at different times. Clear Air Window compares estimated PM2.5 exposure for all six options. When the difference is too uncertain, it tells the captain to wait.
 
-[Open the dashboard](https://clear-air-window-b0ttvn.amplify.app/) · [Download the 2:49 demo](https://github.com/Ak2005github/clear-air-window/raw/refs/heads/main/docs/Clear-Air-Window.mp4) · [Submission writeup](docs/Submission.md) · [Deploy on AWS](docs/Deployment.md)
+[Open the dashboard](https://clear-air-window-b0ttvn.amplify.app/) · [Download the 2:56 demo (MP4)](https://github.com/Ak2005github/clear-air-window/raw/refs/heads/main/docs/Clear-Air-Window.mp4) · [Submission writeup](docs/Submission.md) · [Deploy on AWS](docs/Deployment.md)
 
 ![Historical replay showing DTU from 14:00 to 16:00 and the uncertainty ranges for both grounds](docs/replay.webp)
+
+## Demo guide
+
+| Time | What to watch for |
+|---|---|
+| 0:00 | The captain’s decision and the five-hour-old reading |
+| 0:22 | Live station reports and mismatched timestamps |
+| 0:45 | Hourly forecasts, uncertainty ranges and two-hour windows |
+| 1:14 | Normal coverage, a distant stale monitor and a blackout |
+| 1:49 | Historical forecast errors and decisions sent to review |
+| 2:14 | AWS architecture and the December reconstruction |
 
 ## Try it in one minute
 
@@ -94,4 +105,4 @@ Open [localhost](http://localhost:8000) and select **Historical replay**. The ho
 - [Forecast worker](kit/worker/run51.py), [input adapters](kit/worker/inputs51.py), [forecast and decision code](kit/worker/bundle/inference.py) and [numeric model export](kit/worker/bundle/) reproduce inference. Original training notebooks and full training archives are outside this repository.
 - [AWS observation handlers](aws/), [observation stack](live-stack.yaml), [forecast stack generator](makeconsole.py) and [frontend](website/) support deployment.
 - [Data sources and attribution](website/SOURCES.md) cover OpenAQ, CPCB, IMD, DPCC, weather, fire data and historical datasets. The live weather grid, reporting delays and source mappings differ from historical evaluation. Missing predictors can change accuracy. Revalidate before operational use.
-- Built for WeMakeDevs Winter Hacks, Clear Air Window. ChatGPT and Codex assisted with implementation, testing and documentation. The demo uses synthetic narration and dashboard screenshots.
+- Built for WeMakeDevs Winter Hacks, Clear Air Window. ChatGPT and Codex assisted with implementation, testing and documentation. The demo pairs the project creator’s own narration with a screen recording of the deployed dashboard.
