@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.env
+.env.*
+.aws/
+.aws-sam/
+.venv/
+samconfig.toml
+*.zip
+*.pem
+*.key
+.DS_Store
+v51-console.yaml

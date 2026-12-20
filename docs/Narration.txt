@@ -1,0 +1,55 @@
+Clear Air Window
+
+It is eight in the morning in Delhi. Your cricket team needs a ground and two hours to practice.
+
+Would you trust a lower pollution reading if the station was twelve kilometers away and five hours out of date?
+Start with the timestamps
+
+Clear Air Window compares North Campus and D T U. Here is the live dashboard on December twentieth.
+
+North Campus reported at eight thirty in the evening. D T U reported fifteen minutes later. The app flags the mismatch.
+Six choices for one practice
+
+Switch to historical replay. On November eleventh, the captain could choose between three practice windows at each ground.
+
+With both monitors reporting, the model picks D T U from two to four. Its estimated average is eighty five micrograms per cubic meter.
+What if a monitor goes offline?
+
+Now select distant and stale. We keep the same match day, but change the evidence available to the model.
+
+Only one nearby station remains for D T U. The app holds the comparison until a fresh report arrives.
+How the forecast works
+
+Four frozen tree models combine local history, neighboring stations, and weather. They estimate particle pollution for seven hours at each ground.
+
+The decision engine calibrates two hour estimates, simulates station outages, and checks whether the lead exceeds historical forecast errors.
+A real AWS run
+
+Here is the deployed forecast tab. We ran the model in the evening to reconstruct the morning of December twentieth.
+
+Nineteen regional monitors had recent readings. Fire counts were unavailable. The dashboard shows both the missing input and the reconstruction time.
+Why the model held back
+
+Look at the afternoon. North Campus scored about a hundred and seven, compared with a hundred and sixteen at D T U.
+
+The difference was under nine. The historical error allowance for this comparison was about thirty nine. The model withheld a winner.
+How much did accuracy improve?
+
+Across more than fifty two thousand monitored forecasts, hourly mean absolute error fell from thirty four point six to thirty three point five.
+
+That is a modest improvement. The bigger change came from deciding when the evidence was strong enough to choose a ground.
+Testing the missing monitor
+
+With one local report removed, the new policy answered three hundred and fifteen of six hundred and fifteen comparisons.
+
+On those same cases, wrong ground choices fell from a hundred and fourteen to twenty five. The other three hundred went to review.
+What runs on AWS?
+
+Event Bridge schedules a Lambda function to check Open A Q every fifteen minutes. A separate morning function runs the forecast models.
+
+Dynamo D B stores the results. A P I Gateway serves both feeds to the Amplify website, so opening the dashboard never starts a model run.
+Try it with your team
+
+Open historical replay and switch from normal to distant and stale. Then try a blackout. Watch how the decision changes.
+
+Clear Air Window helps captains compare exposure. A lower forecast is never a guarantee that outdoor practice is safe.

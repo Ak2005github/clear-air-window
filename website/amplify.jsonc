@@ -1,0 +1,8 @@
+{
+  "name": "clear-air-window",
+  "deploy": {
+    "install": "echo No dependencies required",
+    "build": "mkdir -p dist && cp SOURCES.md config.js forecast.js index.html live.css live.js replay.json dist/",
+    "output_directory": "dist"
+  }
+}

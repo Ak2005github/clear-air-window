@@ -1,0 +1,31 @@
+[hidden]{display:none!important}
+.modes{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-top:12px}
+.modes button{border:0;background:none;color:var(--muted);padding:14px 0;border-bottom:3px solid transparent;font-weight:650}
+.modes button[aria-pressed=true]{border-bottom-color:var(--green);color:var(--green)}
+#refresh{border:1px solid var(--line);padding:10px 16px;background:white;border-radius:10px;font-size:14px;color:var(--green);font-weight:600}
+#refresh:disabled{opacity:.6}
+#measurements{background:var(--ink);border-radius:18px;padding:27px 30px;color:#fafff2}
+#measurements h2{font-size:clamp(23px,3.2vw,36px);line-height:1.12;letter-spacing:-1.1px;margin:10px 0}
+#measurements p{font-size:15px;max-width:78ch;color:#e2f0e8}
+#measurements[data-ok=no] .tag{color:#ffcb8b}
+.measure{padding-bottom:18px}
+.measure .label{margin-top:20px}
+.number{font-size:36px;letter-spacing:-1.3px;font-weight:680}
+.number small{font-size:16px;letter-spacing:0;font-weight:500}
+.measure a{display:inline-block;margin-top:14px;font-size:13px;color:var(--green);text-underline-offset:3px}
+@media(max-width:560px){.modes{gap:15px;font-size:14px}#measurements{padding:20px}.number{font-size:31px}.measure{padding-bottom:15px}}
+#reload51{color:var(--green);background:white;border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer}
+#view51 .hero51{background:#14392f;color:#fff;padding:26px;border-radius:18px}
+.hero51 h2{margin:7px 0;font-size:clamp(24px,3vw,34px);letter-spacing:-1px;line-height:1.13}
+.hero51 small{color:#cdf59f;font:600 11px var(--mono);letter-spacing:1px}
+.hero51 p{margin:6px 0;max-width:78ch}
+#view51 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+#view51 th,#view51 td{padding:10px 4px;text-align:right;border-bottom:1px solid var(--line)}
+#view51 th{font-size:11px;color:var(--muted)}
+#view51 tr:last-child td{border:none}
+#view51 tr>*:first-child{text-align:left}
+#view51 .warn51{background:#faecd9;color:#693709;padding:13px;border-radius:9px}
+#view51 .info51{color:var(--muted);font-size:13px}
+#view51 .pick51{background:#eff8d7}
+#view51 .card{padding-bottom:14px}
+@media(max-width:600px){.modes{gap:10px;justify-content:space-between}.modes button{font-size:12px}#view51 table{font-size:13px}#view51 .hero51{padding:19px}}

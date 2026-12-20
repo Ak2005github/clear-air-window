@@ -1,0 +1,40 @@
+station_id,station_name,latitude,longitude
+site_103,"CRRI Mathura Road, Delhi - IMD",28.5512005,77.2735737
+site_104,"Burari Crossing, Delhi - IMD",28.7256504,77.2011573
+site_105,"North Campus, DU, Delhi - IMD",28.6573814,77.1585447
+site_106,"IGI Airport (T3), Delhi - IMD",28.5627763,77.1180053
+site_107,"Pusa, Delhi - DPCC",28.639652,77.146275
+site_108,"Aya Nagar, Delhi - IMD",28.4706914,77.1099364
+site_109,"Lodhi Road, Delhi - IMD",28.5918245,77.2273074
+site_113,"Shadipur, Delhi - CPCB",28.6514781,77.1473105
+site_114,"IHBAS, Dilshad Garden, Delhi - CPCB",28.6811736,77.3025234
+site_115,"NSIT Dwarka, Delhi - CPCB",28.60909,77.0325413
+site_117,"ITO, Delhi - CPCB",28.628624,77.24106
+site_118,"DTU, Delhi - CPCB",28.7500499,77.1112615
+site_119,"Sirifort, Delhi - CPCB",28.5504249,77.2159377
+site_122,"Mandir Marg, Delhi - DPCC",28.636429,77.201067
+site_124,"R K Puram, Delhi - DPCC",28.563262,77.186937
+site_125,"Punjabi Bagh, Delhi - DPCC",28.674045,77.131023
+site_1420,"Ashok Vihar, Delhi - DPCC",28.695381,77.181665
+site_1421,"Dr. Karni Singh Shooting Range, Delhi - DPCC",28.498571,77.26484
+site_1422,"Dwarka-Sector 8, Delhi - DPCC ",28.5710274,77.0719006
+site_1423,"Jahangirpuri, Delhi - DPCC",28.73282,77.170633
+site_1424,"Jawaharlal Nehru Stadium, Delhi - DPCC",28.58028,77.233829
+site_1425,"Major Dhyan Chand National Stadium, Delhi - DPCC",28.611281,77.237738
+site_1426,"Narela, Delhi - DPCC",28.822836,77.101981
+site_1427,"Najafgarh, Delhi - DPCC",28.570173,76.933762
+site_1428,"Okhla Phase-2, Delhi - DPCC",28.530785,77.271255
+site_1429,"Nehru Nagar, Delhi - DPCC",28.56789,77.250515
+site_1430,"Rohini, Delhi - DPCC",28.732528,77.11992
+site_1431,"Patparganj, Delhi - DPCC",28.623763,77.287209
+site_1432,"Sonia Vihar, Delhi - DPCC",28.710508,77.249485
+site_1434,"Wazirpur, Delhi - DPCC",28.699793,77.165453
+site_1435,"Vivek Vihar, Delhi - DPCC",28.672342,77.31526
+site_1560,"Bawana, Delhi - DPCC",28.7762,77.051074
+site_1561,"Mundka, Delhi - DPCC",28.684678,77.076574
+site_1562,"Sri Aurobindo Marg, Delhi - DPCC",28.531346,77.190156
+site_1563,"Pusa, Delhi - DPCC",28.639652,77.146275
+site_301,"Anand Vihar, Delhi - DPCC",28.647622,77.315809
+site_5024,"Alipur, Delhi - DPCC",28.815329,77.15301
+site_5393,"Chandni Chowk, Delhi - IITM",28.656756,77.227234
+site_5395,"Lodhi Road, Delhi - IMD",28.5918245,77.2273074

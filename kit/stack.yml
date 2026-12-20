@@ -1,0 +1,155 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Add the Clear Air Window forecast route and scheduled CPU inference
+Parameters:
+  Api:
+    Type: String
+  Reports:
+    Type: String
+  ScheduleState:
+    Type: String
+    Default: ENABLED
+    AllowedValues: [ENABLED, DISABLED]
+Resources:
+  ComputeLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-compute'
+      RetentionInDays: 7
+  ReadLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-read'
+      RetentionInDays: 7
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: Compute
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub 'arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/clear-air/openaq-key'
+              - Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:GetItem]
+                Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Reports}'
+                Condition:
+                  ForAllValues:StringEquals:
+                    'dynamodb:LeadingKeys': [v51]
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ComputeLogs.Arn
+  Worker:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-compute'
+      Code: build
+      Handler: run51.handler
+      Runtime: python3.12
+      Role: !GetAtt WorkerRole.Arn
+      MemorySize: 1536
+      Timeout: 600
+      Environment:
+        Variables:
+          TABLE: !Ref Reports
+          OPENBLAS_NUM_THREADS: '1'
+  Timer:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: 'cron(33 0-6 * 1,2,10,11,12 ? *)'
+      State: !Ref ScheduleState
+      Targets:
+        - Id: Winter
+          Arn: !GetAtt Worker.Arn
+          RetryPolicy:
+            MaximumRetryAttempts: 0
+            MaximumEventAgeInSeconds: 600
+  AllowTimer:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Worker
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt Timer.Arn
+  AsyncPolicy:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref Worker
+      Qualifier: '$LATEST'
+      MaximumRetryAttempts: 0
+      MaximumEventAgeInSeconds: 600
+  ReadRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: Read
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: dynamodb:GetItem
+                Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Reports}'
+                Condition:
+                  ForAllValues:StringEquals:
+                    'dynamodb:LeadingKeys': [v51]
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ReadLogs.Arn
+  Reader:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-read'
+      Handler: index.handler
+      Runtime: python3.12
+      Role: !GetAtt ReadRole.Arn
+      Timeout: 10
+      Environment:
+        Variables:
+          TABLE: !Ref Reports
+      Code:
+        ZipFile: |
+          import boto3,json,os
+          db=boto3.client('dynamodb')
+          def handler(event,context):
+              item=db.get_item(TableName=os.environ['TABLE'],Key={'pk':{'S':'v51'}},ConsistentRead=True).get('Item',{})
+              data=json.loads(item['data']['S']) if item else {'mode':'waiting'}
+              if 'morning' in item and not data.get('plan'):
+                  data['plan']=json.loads(item['morning']['S'])['plan']
+              return {'statusCode':200,'headers':{'content-type':'application/json','cache-control':'no-store'},'body':json.dumps(data)}
+  Proxy:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      IntegrationUri: !Sub 'arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Reader.Arn}/invocations'
+      PayloadFormatVersion: '2.0'
+  Permission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Reader
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/GET/forecast'
+  Forecast:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: GET /forecast
+      Target: !Sub 'integrations/${Proxy}'
+Outputs:
+  ForecastURL:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.amazonaws.com/forecast'

@@ -1,0 +1,5 @@
+period,pairs,signals,matched,hint_error_pct,v5_matched_error_pct,monitored,masked,donor,distance_km
+all,489,10,10,10.0,10.0,site_1431,site_122,site_1434,7.855951024380844
+replay24,174,0,0,,,site_1431,site_122,site_1434,7.855951024380844
+new25,87,0,0,,,site_1431,site_122,site_1434,7.855951024380844
+transfer25,228,10,10,10.0,10.0,site_1431,site_122,site_1434,7.855951024380844

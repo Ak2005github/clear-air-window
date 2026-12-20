@@ -1,0 +1,304 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Clear Air Window - fixed Delhi PM2.5 observations from OpenAQ. No key in template.
+Parameters:
+  SiteOrigin:
+    Type: String
+    Description: The Amplify HTTPS origin without a trailing slash or path
+    AllowedPattern: '^https://[a-zA-Z0-9.-]+$'
+  Polling:
+    Type: String
+    AllowedValues: [ENABLED, DISABLED]
+    Default: ENABLED
+    Description: Enable 15-minute polls or use Lambda Test manually
+Resources:
+  Reports:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expires
+        Enabled: true
+  CollectLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-collect'
+      RetentionInDays: 7
+  ShowLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-show'
+      RetentionInDays: 7
+  Writer:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PollFourMonitors
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/clear-air/openaq-key'
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem]
+                Resource: !GetAtt Reports.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt CollectLogs.Arn
+  Reader:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ShowLatestOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: dynamodb:GetItem
+                Resource: !GetAtt Reports.Arn
+                Condition:
+                  'ForAllValues:StringEquals':
+                    'dynamodb:LeadingKeys': [latest]
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ShowLogs.Arn
+  Collect:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-collect'
+      Handler: index.handler
+      Role: !GetAtt Writer.Arn
+      Runtime: python3.12
+      Timeout: 60
+      MemorySize: 256
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Reports
+      Code:
+        ZipFile: |
+          """Clear Air Window. Read only four allowlisted OpenAQ locations."""
+          import json, math, os
+          from concurrent.futures import ThreadPoolExecutor
+          from datetime import datetime,timezone
+          from urllib.request import Request, build_opener, HTTPRedirectHandler
+          from urllib.error import HTTPError
+          import boto3
+
+          LOCS={5610:'North Campus',5626:'DTU',6356:'Pusa',10831:'Rohini'}
+          PATH='/clear-air/openaq-key'
+
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self,*args,**kw):
+                  return None
+
+          def read(key,path):
+              url='https://api.openaq.org/v3/locations/'+path
+              request=Request(url,headers={'X-API-Key':key,'Accept':'application/json','User-Agent':'ClearAirWindow-StudentDemo/5.1'})
+              with build_opener(NoRedirect).open(request,timeout=8) as resp:
+                  return json.load(resp)['results']
+
+          def value_at(location,key,now):
+              details=read(key,str(location))
+              meta=next(r for r in details if int(r['id'])==location)
+              param_ids=set()
+              for s in meta.get('sensors',[]):
+                  p=s.get('parameter') or {}
+                  unit=str(p.get('units','')).lower().replace('μ','u').replace('µ','u').replace('³','3').replace(' ','')
+                  name=str(p.get('name','')).lower().replace('.','')
+                  if (name=='pm25' or p.get('id')==2) and unit=='ug/m3':
+                      param_ids.add(int(s['id']))
+              if not param_ids:
+                  raise ValueError('No PM2.5 mass sensor')
+              samples=[]
+              for r in read(key,f'{location}/latest?limit=100'):
+                  try:
+                      if int(r['locationsId'])!=location or int(r['sensorsId']) not in param_ids:continue
+                      ts=datetime.fromisoformat(r['datetime']['utc'].replace('Z','+00:00'))
+                      concentration=float(r['value'])
+                      if ts.tzinfo and ts<=now and math.isfinite(concentration) and concentration>=0:
+                          samples.append((ts,concentration,int(r['sensorsId'])))
+                  except (TypeError,ValueError,KeyError,AttributeError):continue
+              if not samples:raise ValueError('No valid latest measurement')
+              ts,val,sid=max(samples,key=lambda x:x[0])
+              return dict(measured_at=ts.astimezone(timezone.utc).isoformat(),pm25=round(val,2),sensor=sid)
+
+          def collect(key,now,previous):
+              def one(location):
+                  item=dict(id=location,name=LOCS[location])
+                  old=previous.get(location,{})
+                  try:
+                      current=value_at(location,key,now)
+                      if old.get('measured_at','')<=current['measured_at']:
+                          return {**item,**current,'status':'reported'}
+                      failure='out_of_order'
+                  except HTTPError as err:
+                      failure='http_'+str(err.code)
+                  except (KeyError,ValueError,StopIteration,TypeError):
+                      failure='no_matching_reading'
+                  except Exception:
+                      failure='source_unavailable'
+                  if old.get('measured_at'):
+                      item.update({k:old[k] for k in ['measured_at','pm25','sensor']})
+                  item.update(status='cached' if item.get('measured_at') else 'unavailable',error=failure)
+                  return item
+              with ThreadPoolExecutor(max_workers=4) as pool:
+                  rows=list(pool.map(one,LOCS))
+              return dict(kind='observations',checked_at=now.isoformat(),stations=rows)
+
+          def handler(event,context):
+              # The schedule and a console Test event are the only entry points.
+              value=boto3.client('ssm').get_parameter(Name=PATH,WithDecryption=True)['Parameter']
+              if value['Type']!='SecureString' or not value['Value'].strip():
+                  raise ValueError('An SSM SecureString is required')
+              now=datetime.now(timezone.utc).replace(microsecond=0)
+              db=boto3.client('dynamodb')
+              table=os.environ['TABLE_NAME']
+              latest={'pk':{'S':'latest'}}
+              old=db.get_item(TableName=table,Key=latest,ConsistentRead=True).get('Item',{})
+              previous=json.loads(old.get('data',{}).get('S','{}'))
+              data=collect(value['Value'].strip(),now,{x['id']:x for x in previous.get('stations',[])})
+              payload=json.dumps(data,allow_nan=False,separators=(',',':'))
+              stamp=int(now.timestamp())
+              # Prevent a slower run from overwriting a newer poll.
+              try:
+                  db.put_item(TableName=table,Item={**latest,'data':{'S':payload},'checked':{'N':str(stamp)}},
+                              ConditionExpression='attribute_not_exists(#t) OR #t <= :t',
+                              ExpressionAttributeNames={'#t':'checked'},ExpressionAttributeValues={':t':{'N':str(stamp)}})
+              except db.exceptions.ConditionalCheckFailedException:
+                  return {'status':'skipped_older_poll'}
+              db.put_item(TableName=table,Item={'pk':{'S':'poll#'+now.isoformat()},'data':{'S':payload},
+                                              'expires':{'N':str(stamp+86400*60)}})
+              result={'checked_at':data['checked_at'],'reports':sum(r['status']=='reported' for r in data['stations']),
+                      'station_status':{r['name']:r.get('error',r['status']) for r in data['stations']}}
+              print(json.dumps(result))
+              return result
+  Show:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-show'
+      Handler: index.handler
+      Role: !GetAtt Reader.Arn
+      Runtime: python3.12
+      Timeout: 10
+      MemorySize: 128
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Reports
+      Code:
+        ZipFile: |
+          """Return just the latest cached data. No access to upstream credentials."""
+          import boto3,json,os
+          def handler(event,context):
+              row=boto3.client('dynamodb').get_item(TableName=os.environ['TABLE_NAME'],
+                     Key={'pk':{'S':'latest'}},ConsistentRead=True).get('Item')
+              headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}
+              if not row:
+                  return {'statusCode':200,'headers':headers,'body':json.dumps({'kind':'waiting','stations':[]})}
+              return {'statusCode':200,'headers':headers,'body':row['data']['S']}
+  PollGroup:
+    Type: AWS::Scheduler::ScheduleGroup
+  ScheduleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                'aws:SourceAccount': !Ref AWS::AccountId
+                'aws:SourceArn': !GetAtt PollGroup.Arn
+      Policies:
+        - PolicyName: InvokeCollectorOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt Collect.Arn
+  Poll:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      GroupName: !Ref PollGroup
+      ScheduleExpression: rate(15 minutes)
+      State: !Ref Polling
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: !GetAtt Collect.Arn
+        RoleArn: !GetAtt ScheduleRole.Arn
+        Input: '{}'
+        RetryPolicy:
+          MaximumRetryAttempts: 1
+          MaximumEventAgeInSeconds: 300
+  DataApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub '${AWS::StackName}-reports'
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins: [!Ref SiteOrigin]
+        AllowMethods: [GET]
+        MaxAge: 300
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref DataApi
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      IntegrationUri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Show.Arn}/invocations'
+      PayloadFormatVersion: '2.0'
+      TimeoutInMillis: 12000
+  ReadPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Show
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${DataApi}/*/GET/live'
+  Route:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref DataApi
+      RouteKey: GET /live
+      Target: !Sub 'integrations/${Integration}'
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: [Route, ReadPermission]
+    Properties:
+      ApiId: !Ref DataApi
+      StageName: '$default'
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 2
+        ThrottlingBurstLimit: 5
+Outputs:
+  DashboardURL:
+    Description: Open and bookmark this link for live observations and replay
+    Value: !Sub '${SiteOrigin}/?feed=${DataApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  LiveJSON:
+    Description: Public, read-only station observations
+    Value: !Sub 'https://${DataApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/live'
+  CollectorName:
+    Description: Run Test with an empty event to collect immediately
+    Value: !Ref Collect

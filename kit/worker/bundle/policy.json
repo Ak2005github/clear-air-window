@@ -1,0 +1,63 @@
+{
+  "policy": {
+    "cold": {
+      "alpha": 1.0,
+      "free": {
+        "risk": 0.25,
+        "robust": 1.0
+      },
+      "booking": {
+        "risk": 0.0,
+        "extra": 0.0,
+        "never": false
+      },
+      "radius": {
+        "1": 31.472427324937996,
+        "3": 39.270142998445294,
+        "6": 37.20521537452862
+      }
+    },
+    "audited": {
+      "alpha": 1.0,
+      "free": {
+        "risk": 0.0,
+        "robust": 0.5
+      },
+      "booking": {
+        "risk": 0.0,
+        "extra": 0.0,
+        "never": false
+      },
+      "radius": {
+        "1": 35.01962497974273,
+        "3": 36.09770339032028,
+        "6": 33.676432939963334
+      }
+    },
+    "monitored": {
+      "alpha": 1.25,
+      "free": {
+        "risk": 0.0,
+        "robust": 0.5
+      },
+      "booking": {
+        "risk": 0.0,
+        "extra": 0.0,
+        "never": false
+      },
+      "radius": {
+        "1": 27.816876046466263,
+        "3": 35.562263908094764,
+        "6": 34.07191426273245
+      }
+    }
+  },
+  "cost": 5.0,
+  "minimum_gain": 10.0,
+  "feedback_delay": 6,
+  "history_days": 21,
+  "cold": "No history uses V5 regional forecasts with evidence checks",
+  "cold_evaluation": "V3 cold figures are historical references only",
+  "cold_reference": "V3 default legacy V2 fallback",
+  "source": "V3 locked policy, development cutoff 2024-02-15"
+}

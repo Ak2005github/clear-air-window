@@ -1,0 +1,61 @@
+{
+  "parameters": {
+    "radius_km": 25.0,
+    "maximum_neighbors": 6,
+    "half_life": 2.0,
+    "max_age": 6,
+    "close_km": 12.0,
+    "max_fresh_age": 3,
+    "local_live": 2,
+    "min_count": 2,
+    "history_min": 3,
+    "hint_days": 14,
+    "city_min": 5,
+    "interval": 0.8,
+    "gap": 0.75
+  },
+  "quantiles": {
+    "session/0/0": 0.822246139610522,
+    "session/0/1": 0.7565075440363282,
+    "session/0/2": 0.512645715701649,
+    "session/0/3": 0.6388131960940702,
+    "session/1/0": 1.2985670007449395,
+    "session/1/1": 1.0184002773167944,
+    "session/1/2": 0.7354101715519888,
+    "session/1/3": 0.8773621030527505,
+    "session/2/0": 1.5523838068967764,
+    "session/2/1": 1.2767039312927415,
+    "session/2/2": 0.9061583496561627,
+    "session/2/3": 1.3103192777362338,
+    "gap/other_time/0": 0.9707041133255141,
+    "gap/other_time/1": 0.8364704160216335,
+    "gap/other_time/2": 0.6339723493967158,
+    "gap/other_time/3": 0.7914284887891494,
+    "gap/same_site/0": 0.7951751879029311,
+    "gap/same_site/1": 0.6302220833066299,
+    "gap/same_site/2": 0.4363391800505125,
+    "gap/same_site/3": 0.537049208188629,
+    "gap/same_time/0": 0.7168184115745638,
+    "gap/same_time/1": 0.6684129935053331,
+    "gap/same_time/2": 0.482021424081593,
+    "gap/same_time/3": 0.6541196073191977
+  },
+  "dates": [
+    "2024-01-01",
+    "2024-02-29"
+  ],
+  "locations": [
+    "site_1560",
+    "site_1425",
+    "site_1430",
+    "site_1562",
+    "site_1429"
+  ],
+  "profiles": [
+    "live",
+    "aging",
+    "history",
+    "regional"
+  ],
+  "thresholds": "Engineering settings. Advisory rule added after reviewing initial abstentions."
+}
